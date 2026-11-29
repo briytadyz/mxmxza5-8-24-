@@ -4,7 +4,7 @@ import { Mail, Lock, Eye, EyeOff, Crown } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { supabase } from "../lib/supabase";
-import { getSafeReturnPath } from "../lib/authRedirect";
+import { getSafeReturnPath, wasOAuthAccountCreatedDuringSignIn } from "../lib/authRedirect";
 import { useHotelTenant } from "../lib/hotelTenant";
 import { isRegistrationProfileComplete } from "../lib/registrationProfile";
 
@@ -37,6 +37,15 @@ const LoginPage: React.FC = () => {
         authFragment.get("error_description") || authFragment.get("error");
       if (oauthError) throw new Error(oauthError);
 
+      let signInStartedAt: number | null = null;
+      try {
+        const storedStart = sessionStorage.getItem("google-login-started-at");
+        sessionStorage.removeItem("google-login-started-at");
+        signInStartedAt = storedStart ? Number(storedStart) : null;
+      } catch {
+        signInStartedAt = null;
+      }
+
       const { data, error } = await supabase.auth.getSession();
       if (error || !data.session) {
         throw new Error(error?.message || "Google sign-in did not complete. Please try again.");
@@ -55,7 +64,12 @@ const LoginPage: React.FC = () => {
         .maybeSingle();
       if (profileError) throw profileError;
 
-      if (!isRegistrationProfileComplete(profile)) {
+      const profileIsComplete = isRegistrationProfileComplete(profile);
+      const accountWasJustCreated = wasOAuthAccountCreatedDuringSignIn(
+        data.session.user.created_at,
+        signInStartedAt,
+      );
+      if (accountWasJustCreated && !profileIsComplete) {
         navigate(`/register?googleLogin=1&returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
         return;
       }
@@ -75,6 +89,7 @@ const LoginPage: React.FC = () => {
     setIsGoogleLoading(true);
     setErrors({});
     try {
+      sessionStorage.setItem("google-login-started-at", String(Date.now()));
       const redirectUrl = new URL("/login", window.location.origin);
       redirectUrl.searchParams.set("oauth", "google");
       redirectUrl.searchParams.set("returnTo", returnTo);
@@ -84,6 +99,11 @@ const LoginPage: React.FC = () => {
       });
       if (error) throw error;
     } catch (error) {
+      try {
+        sessionStorage.removeItem("google-login-started-at");
+      } catch {
+        // Storage can be unavailable in restrictive browser contexts.
+      }
       setErrors({ submit: error instanceof Error ? error.message : "Unable to continue with Google." });
       setIsLoading(false);
       setIsGoogleLoading(false);

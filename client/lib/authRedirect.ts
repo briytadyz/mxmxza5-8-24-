@@ -1,3 +1,11 @@
+const OAUTH_ACCOUNT_CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+export const wasOAuthAccountCreatedDuringSignIn = (createdAt: string, signInStartedAt: number | null) => {
+  if (!signInStartedAt || !Number.isFinite(signInStartedAt)) return false;
+  const createdAtMs = Date.parse(createdAt);
+  return Number.isFinite(createdAtMs) && createdAtMs >= signInStartedAt - OAUTH_ACCOUNT_CLOCK_SKEW_MS;
+};
+
 export const getSafeReturnPath = (
   candidate: string | null,
   origin: string,
