@@ -414,7 +414,7 @@ const ServicesProfilePage = () => {
     ],
   };
 
-  const displayedAvailablePoints = rewardsBalance?.organizationId === tenant?.organizationId
+  const displayedAvailablePoints = tenant?.organizationId && rewardsBalance?.organizationId === tenant.organizationId
     ? rewardsBalance.availablePoints
     : rewardsSummary?.availablePoints ?? 0;
 
